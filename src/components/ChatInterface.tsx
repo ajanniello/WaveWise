@@ -12,12 +12,12 @@ const SUGGESTED_PROMPTS = [
   'Are there rip currents at Miami Beach?',
 ];
 
-function MessageBubble({ message }: { message: ChatMessage }) {
+function MessageBubble({ message, isStreaming }: { message: ChatMessage; isStreaming?: boolean }) {
   const isUser = message.role === 'user';
 
   return (
     <div className={`flex ${isUser ? 'justify-end' : 'justify-start'} mb-4`}>
-      <div className={`max-w-[80%] space-y-2`}>
+      <div className="max-w-[80%] space-y-2">
         {!isUser && (
           <div className="flex items-center gap-2 mb-1">
             <div className="w-6 h-6 rounded-full bg-sky-500 flex items-center justify-center text-xs font-bold text-white">W</div>
@@ -31,7 +31,12 @@ function MessageBubble({ message }: { message: ChatMessage }) {
               : 'bg-white/10 text-sky-50 rounded-tl-sm'
           }`}
         >
-          <p className="whitespace-pre-wrap">{message.content}</p>
+          <p className="whitespace-pre-wrap">
+            {message.content}
+            {isStreaming && (
+              <span className="inline-block w-0.5 h-3.5 bg-sky-400 ml-0.5 align-middle animate-pulse" />
+            )}
+          </p>
         </div>
         {message.conditions && (
           <ConditionsCard conditions={message.conditions as ConditionsBundle} />
@@ -41,24 +46,30 @@ function MessageBubble({ message }: { message: ChatMessage }) {
   );
 }
 
-export default function ChatInterface() {
+interface Props {
+  onConditions?: (bundle: ConditionsBundle) => void;
+}
+
+export default function ChatInterface({ onConditions }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome',
       role: 'assistant',
       content:
-        "Hi! I'm WaveWise, your AI beach and surf safety assistant. Ask me about conditions at any beach — I'll pull real-time data on waves, wind, tides, and rip currents to give you a personalized report.\n\nSet your skill level above, then ask away!",
+        "Hi! I'm WaveWise, your AI beach and surf safety assistant. Ask me about conditions at any beach — I'll pull real-time data on waves, wind, tides, and rip currents to give you a personalized report.\n\nSet your skill level below, then ask away!",
       timestamp: new Date(),
     },
   ]);
   const [input, setInput] = useState('');
   const [skillLevel, setSkillLevel] = useState<SkillLevel>('intermediate');
-  const [loading, setLoading] = useState(false);
+  const [statusText, setStatusText] = useState<string | null>(null);
+  const [streamingId, setStreamingId] = useState<string | null>(null);
+  const loading = streamingId !== null || statusText !== null;
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+  }, [messages, statusText]);
 
   async function sendMessage(text?: string) {
     const content = text ?? input.trim();
@@ -73,10 +84,8 @@ export default function ChatInterface() {
 
     setMessages((prev) => [...prev, userMsg]);
     setInput('');
-    setLoading(true);
 
     try {
-      // Build message history for API (exclude welcome message, only real user/assistant turns)
       const history = messages
         .filter((m) => m.id !== 'welcome')
         .map((m) => ({ role: m.role, content: m.content }));
@@ -90,30 +99,85 @@ export default function ChatInterface() {
         }),
       });
 
-      if (!res.ok) throw new Error('Failed to get response');
-      const data = await res.json() as { message: string; conditions: ConditionsBundle | null };
+      if (!res.ok || !res.body) throw new Error('Failed to get response');
 
-      const assistantMsg: ChatMessage = {
-        id: crypto.randomUUID(),
-        role: 'assistant',
-        content: data.message,
-        conditions: data.conditions ?? undefined,
-        timestamp: new Date(),
-      };
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      const assistantId = crypto.randomUUID();
 
-      setMessages((prev) => [...prev, assistantMsg]);
+      // Add an empty assistant message to fill in as tokens arrive
+      setMessages((prev) => [
+        ...prev,
+        { id: assistantId, role: 'assistant', content: '', timestamp: new Date() },
+      ]);
+      setStreamingId(assistantId);
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() ?? '';
+
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          try {
+            const event = JSON.parse(line.slice(6)) as {
+              type: string;
+              text?: string;
+              conditions?: ConditionsBundle;
+            };
+
+            if (event.type === 'status') {
+              setStatusText(event.text ?? null);
+            } else if (event.type === 'text') {
+              setStatusText(null);
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantId ? { ...m, content: m.content + (event.text ?? '') } : m
+                )
+              );
+            } else if (event.type === 'done') {
+              setStreamingId(null);
+              setStatusText(null);
+              if (event.conditions) {
+                onConditions?.(event.conditions);
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === assistantId ? { ...m, conditions: event.conditions } : m
+                  )
+                );
+              }
+            } else if (event.type === 'error') {
+              setStreamingId(null);
+              setStatusText(null);
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantId
+                    ? { ...m, content: 'Sorry, an error occurred. Please try again.' }
+                    : m
+                )
+              );
+            }
+          } catch {
+            // malformed SSE line — skip
+          }
+        }
+      }
     } catch {
+      setStreamingId(null);
+      setStatusText(null);
       setMessages((prev) => [
         ...prev,
         {
           id: crypto.randomUUID(),
           role: 'assistant',
-          content: 'Sorry, I encountered an error fetching conditions. Please try again.',
+          content: 'Sorry, I encountered an error. Please try again.',
           timestamp: new Date(),
         },
       ]);
-    } finally {
-      setLoading(false);
     }
   }
 
@@ -129,17 +193,17 @@ export default function ChatInterface() {
       {/* Messages */}
       <div className="flex-1 overflow-y-auto px-4 py-4">
         {messages.map((msg) => (
-          <MessageBubble key={msg.id} message={msg} />
+          <MessageBubble key={msg.id} message={msg} isStreaming={msg.id === streamingId} />
         ))}
 
-        {loading && (
+        {/* Status shown while fetching external data, before text starts */}
+        {statusText && (
           <div className="flex justify-start mb-4">
-            <div className="bg-white/10 rounded-2xl rounded-tl-sm px-4 py-3">
-              <div className="flex gap-1 items-center h-4">
-                <span className="w-1.5 h-1.5 bg-sky-400 rounded-full animate-bounce [animation-delay:0ms]" />
-                <span className="w-1.5 h-1.5 bg-sky-400 rounded-full animate-bounce [animation-delay:150ms]" />
-                <span className="w-1.5 h-1.5 bg-sky-400 rounded-full animate-bounce [animation-delay:300ms]" />
-              </div>
+            <div className="flex items-center gap-2 bg-white/10 rounded-2xl rounded-tl-sm px-4 py-3">
+              <span className="w-1.5 h-1.5 bg-sky-400 rounded-full animate-bounce [animation-delay:0ms]" />
+              <span className="w-1.5 h-1.5 bg-sky-400 rounded-full animate-bounce [animation-delay:150ms]" />
+              <span className="w-1.5 h-1.5 bg-sky-400 rounded-full animate-bounce [animation-delay:300ms]" />
+              <span className="text-sky-300 text-xs ml-1">{statusText}</span>
             </div>
           </div>
         )}

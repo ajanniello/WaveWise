@@ -5,9 +5,10 @@ import type { TideInfo } from '@/types';
 export async function getTideInfo(lat: number, lon: number): Promise<TideInfo | null> {
   try {
     // Find nearest NOAA station
+    // No Next.js cache — response is ~2.6MB which exceeds the 2MB cache limit
     const stationRes = await fetch(
       `https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json?type=tidepredictions&units=english`,
-      { next: { revalidate: 86400 } }
+      { cache: 'no-store' }
     );
 
     if (!stationRes.ok) return null;

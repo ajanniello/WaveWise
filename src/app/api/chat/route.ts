@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { fetchConditionsBundle } from '@/lib/conditions';
 import type { ConditionsBundle, SkillLevel } from '@/types';
 
@@ -49,19 +49,15 @@ const tools: Anthropic.Tool[] = [
 
 function formatConditionsForClaude(bundle: ConditionsBundle): string {
   const { marine, weather, tide, ripCurrentRisk, safetyRating, surfQuality, optimalWindowsToday } = bundle;
-
   const mToFt = (m: number) => (m * 3.281).toFixed(1);
   const msToMph = (ms: number) => (ms * 2.237).toFixed(1);
   const degToCompass = (deg: number) => {
     const dirs = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
     return dirs[Math.round(deg / 22.5) % 16];
   };
-
-  let tideStr = 'Tide data unavailable';
-  if (tide) {
-    tideStr = `Tide: ${tide.currentTrend} | Next High: ${tide.nextHigh.time} at ${tide.nextHigh.height}ft | Next Low: ${tide.nextLow.time} at ${tide.nextLow.height}ft`;
-  }
-
+  const tideStr = tide
+    ? `Tide: ${tide.currentTrend} | Next High: ${tide.nextHigh.time} at ${tide.nextHigh.height}ft | Next Low: ${tide.nextLow.time} at ${tide.nextLow.height}ft`
+    : 'Tide data unavailable';
   const windowsStr = optimalWindowsToday.length
     ? optimalWindowsToday.join(', ')
     : 'No optimal windows identified in forecast period';
@@ -101,97 +97,120 @@ Data sources: Open-Meteo Marine API, OpenWeatherMap, NOAA CO-OPS Tides
 `.trim();
 }
 
+function sse(data: Record<string, unknown>): Uint8Array {
+  return new TextEncoder().encode(`data: ${JSON.stringify(data)}\n\n`);
+}
+
 export async function POST(req: NextRequest) {
   const { messages, skillLevel = 'intermediate' } = await req.json() as {
     messages: Anthropic.MessageParam[];
     skillLevel?: SkillLevel;
   };
 
-  const conditionsCache = new Map<string, ConditionsBundle>();
+  const stream = new ReadableStream({
+    async start(controller) {
+      const conditionsCache = new Map<string, ConditionsBundle>();
+      let currentMessages = [...messages];
+      let lastConditions: ConditionsBundle | null = null;
+      let toolsWereUsed = false;
 
-  // Agentic loop: allow Claude to use tools
-  let currentMessages = [...messages];
-  let lastConditions: ConditionsBundle | null = null;
+      try {
+        // Phase 1: non-streaming loop to handle tool calls
+        while (true) {
+          const response = await client.messages.create({
+            model: 'claude-sonnet-4-6',
+            max_tokens: 1024,
+            system: SYSTEM_PROMPT,
+            tools,
+            messages: currentMessages,
+          });
 
-  // eslint-disable-next-line no-constant-condition
-  while (true) {
-    const response = await client.messages.create({
-      model: 'claude-sonnet-4-6',
-      max_tokens: 1024,
-      system: SYSTEM_PROMPT,
-      tools,
-      messages: currentMessages,
-    });
+          if (response.stop_reason === 'end_turn' && !toolsWereUsed) {
+            // No tool calls needed — send the already-received text directly
+            const text = response.content
+              .filter((b): b is Anthropic.TextBlock => b.type === 'text')
+              .map((b) => b.text)
+              .join('');
+            controller.enqueue(sse({ type: 'text', text }));
+            break;
+          }
 
-    if (response.stop_reason === 'end_turn') {
-      const textContent = response.content
-        .filter((b) => b.type === 'text')
-        .map((b) => (b as Anthropic.TextBlock).text)
-        .join('');
+          if (response.stop_reason === 'tool_use') {
+            toolsWereUsed = true;
+            currentMessages.push({ role: 'assistant', content: response.content });
 
-      return NextResponse.json({
-        message: textContent,
-        conditions: lastConditions,
-      });
-    }
+            const toolResults: Anthropic.ToolResultBlockParam[] = [];
 
-    if (response.stop_reason === 'tool_use') {
-      const assistantMsg: Anthropic.MessageParam = {
-        role: 'assistant',
-        content: response.content,
-      };
-      currentMessages.push(assistantMsg);
+            for (const block of response.content) {
+              if (block.type !== 'tool_use' || block.name !== 'get_beach_conditions') continue;
 
-      const toolResults: Anthropic.ToolResultBlockParam[] = [];
+              const input = block.input as { beach_name: string; skill_level?: SkillLevel };
+              const cacheKey = `${input.beach_name}-${input.skill_level ?? skillLevel}`;
 
-      for (const block of response.content) {
-        if (block.type !== 'tool_use') continue;
+              controller.enqueue(sse({ type: 'status', text: `Fetching live conditions for ${input.beach_name}…` }));
 
-        if (block.name === 'get_beach_conditions') {
-          const input = block.input as { beach_name: string; skill_level?: SkillLevel };
-          const cacheKey = `${input.beach_name}-${input.skill_level ?? skillLevel}`;
+              if (conditionsCache.has(cacheKey)) {
+                lastConditions = conditionsCache.get(cacheKey)!;
+              } else {
+                try {
+                  lastConditions = await fetchConditionsBundle(input.beach_name, input.skill_level ?? skillLevel);
+                  conditionsCache.set(cacheKey, lastConditions);
+                } catch (err) {
+                  toolResults.push({
+                    type: 'tool_result',
+                    tool_use_id: block.id,
+                    content: `Error fetching conditions: ${(err as Error).message}. Please inform the user and suggest they verify the beach name.`,
+                    is_error: true,
+                  });
+                  continue;
+                }
+              }
 
-          let bundle: ConditionsBundle;
-          if (conditionsCache.has(cacheKey)) {
-            bundle = conditionsCache.get(cacheKey)!;
-          } else {
-            try {
-              bundle = await fetchConditionsBundle(
-                input.beach_name,
-                input.skill_level ?? skillLevel
-              );
-              conditionsCache.set(cacheKey, bundle);
-              lastConditions = bundle;
-            } catch (err) {
               toolResults.push({
                 type: 'tool_result',
                 tool_use_id: block.id,
-                content: `Error fetching conditions: ${(err as Error).message}. Please inform the user and suggest they verify the beach name.`,
-                is_error: true,
+                content: formatConditionsForClaude(lastConditions!),
               });
-              continue;
             }
+
+            currentMessages.push({ role: 'user', content: toolResults });
+
+            // Phase 2: stream the final response after tool results are ready
+            const finalStream = await client.messages.create({
+              model: 'claude-sonnet-4-6',
+              max_tokens: 1024,
+              system: SYSTEM_PROMPT,
+              tools,
+              messages: currentMessages,
+              stream: true,
+            });
+
+            for await (const event of finalStream) {
+              if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
+                controller.enqueue(sse({ type: 'text', text: event.delta.text }));
+              }
+            }
+
+            break;
           }
 
-          toolResults.push({
-            type: 'tool_result',
-            tool_use_id: block.id,
-            content: formatConditionsForClaude(bundle),
-          });
+          break;
         }
+
+        controller.enqueue(sse({ type: 'done', conditions: lastConditions }));
+      } catch (err) {
+        controller.enqueue(sse({ type: 'error', text: (err as Error).message }));
+      } finally {
+        controller.close();
       }
+    },
+  });
 
-      currentMessages.push({
-        role: 'user',
-        content: toolResults,
-      });
-
-      continue;
-    }
-
-    // Unexpected stop reason
-    break;
-  }
-
-  return NextResponse.json({ message: 'An unexpected error occurred.', conditions: null });
+  return new Response(stream, {
+    headers: {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      'Connection': 'keep-alive',
+    },
+  });
 }
