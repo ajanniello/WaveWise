@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ChatMessage, ConditionsBundle, SkillLevel } from '@/types';
 import ConditionsCard from './ConditionsCard';
 import SkillSelector from './SkillSelector';
+import WaveIcon from './WaveIcon';
 
 const SUGGESTED_PROMPTS = [
   'Is it safe to swim at Malibu Beach right now?',
@@ -16,25 +17,25 @@ function MessageBubble({ message, isStreaming }: { message: ChatMessage; isStrea
   const isUser = message.role === 'user';
 
   return (
-    <div className={`flex ${isUser ? 'justify-end' : 'justify-start'} mb-4`}>
-      <div className="max-w-[80%] space-y-2">
+    <div className={`flex ${isUser ? 'justify-end' : 'justify-start'} mb-5`}>
+      <div className="max-w-[80%] space-y-2.5">
         {!isUser && (
           <div className="flex items-center gap-2 mb-1">
-            <div className="w-6 h-6 rounded-full bg-sky-500 flex items-center justify-center text-xs font-bold text-white">W</div>
-            <span className="text-sky-400 text-xs font-medium">WaveWise</span>
+            <WaveIcon className="w-6 h-6" />
+            <span className="text-xs font-bold tracking-[0.08em] uppercase">WaveWise</span>
           </div>
         )}
         <div
-          className={`rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+          className={`border-2 border-cream px-4 py-3 text-sm leading-relaxed ${
             isUser
-              ? 'bg-sky-500 text-white rounded-tr-sm'
-              : 'bg-white/10 text-sky-50 rounded-tl-sm'
+              ? 'bg-coral text-ink font-medium rounded-[16px_4px_16px_16px] shadow-[3px_3px_0_var(--color-cream)]'
+              : 'bg-panel text-cream rounded-[4px_16px_16px_16px]'
           }`}
         >
           <p className="whitespace-pre-wrap">
             {message.content}
             {isStreaming && (
-              <span className="inline-block w-0.5 h-3.5 bg-sky-400 ml-0.5 align-middle animate-pulse" />
+              <span className="inline-block w-0.5 h-3.5 bg-coral ml-0.5 align-middle animate-pulse motion-reduce:animate-none" />
             )}
           </p>
         </div>
@@ -191,7 +192,7 @@ export default function ChatInterface({ onConditions }: Props) {
   return (
     <div className="flex flex-col h-full">
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-4 py-4">
+      <div className="flex-1 overflow-y-auto px-6 py-6">
         {messages.map((msg) => (
           <MessageBubble key={msg.id} message={msg} isStreaming={msg.id === streamingId} />
         ))}
@@ -199,11 +200,11 @@ export default function ChatInterface({ onConditions }: Props) {
         {/* Status shown while fetching external data, before text starts */}
         {statusText && (
           <div className="flex justify-start mb-4">
-            <div className="flex items-center gap-2 bg-white/10 rounded-2xl rounded-tl-sm px-4 py-3">
-              <span className="w-1.5 h-1.5 bg-sky-400 rounded-full animate-bounce [animation-delay:0ms]" />
-              <span className="w-1.5 h-1.5 bg-sky-400 rounded-full animate-bounce [animation-delay:150ms]" />
-              <span className="w-1.5 h-1.5 bg-sky-400 rounded-full animate-bounce [animation-delay:300ms]" />
-              <span className="text-sky-300 text-xs ml-1">{statusText}</span>
+            <div className="flex items-center gap-2 bg-panel border-2 border-cream rounded-[4px_16px_16px_16px] px-4 py-3">
+              <span className="w-1.5 h-1.5 bg-coral rounded-full animate-bounce motion-reduce:animate-none [animation-delay:0ms]" />
+              <span className="w-1.5 h-1.5 bg-coral rounded-full animate-bounce motion-reduce:animate-none [animation-delay:150ms]" />
+              <span className="w-1.5 h-1.5 bg-coral rounded-full animate-bounce motion-reduce:animate-none [animation-delay:300ms]" />
+              <span className="text-muted text-xs ml-1">{statusText}</span>
             </div>
           </div>
         )}
@@ -213,12 +214,12 @@ export default function ChatInterface({ onConditions }: Props) {
 
       {/* Suggested prompts — shown only at start */}
       {messages.length <= 1 && (
-        <div className="px-4 pb-2 flex flex-wrap gap-2">
+        <div className="px-6 pb-3 flex flex-wrap gap-2">
           {SUGGESTED_PROMPTS.map((prompt) => (
             <button
               key={prompt}
               onClick={() => sendMessage(prompt)}
-              className="text-xs px-3 py-1.5 rounded-full bg-white/10 text-sky-200 hover:bg-white/20 transition-colors text-left"
+              className="text-xs font-medium px-3 py-2 rounded-full border-2 border-line text-cream hover:border-cream transition-colors text-left"
             >
               {prompt}
             </button>
@@ -227,7 +228,7 @@ export default function ChatInterface({ onConditions }: Props) {
       )}
 
       {/* Skill selector + input */}
-      <div className="border-t border-white/10 p-4 space-y-3">
+      <div className="border-t-2 border-cream px-6 py-4 space-y-3">
         <SkillSelector value={skillLevel} onChange={setSkillLevel} />
         <div className="flex gap-2">
           <textarea
@@ -236,17 +237,18 @@ export default function ChatInterface({ onConditions }: Props) {
             onKeyDown={handleKeyDown}
             placeholder="Ask about any beach..."
             rows={1}
-            className="flex-1 bg-white/10 border border-white/20 rounded-xl px-4 py-2.5 text-sm text-white placeholder-sky-300/50 resize-none focus:outline-none focus:ring-1 focus:ring-sky-400 focus:border-sky-400"
+            aria-label="Ask about a beach"
+            className="flex-1 min-h-12 bg-panel border-2 border-cream rounded-[10px] px-4 py-3 text-sm text-cream placeholder-muted resize-none focus:outline-none focus:ring-2 focus:ring-coral"
           />
           <button
             onClick={() => sendMessage()}
             disabled={!input.trim() || loading}
-            className="px-4 py-2.5 bg-sky-500 hover:bg-sky-400 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl transition-colors font-medium text-sm"
+            className="px-6 min-h-12 bg-coral text-ink border-2 border-cream rounded-[10px] font-display text-lg tracking-[0.06em] uppercase shadow-[3px_3px_0_var(--color-cream)] hover:translate-x-px hover:translate-y-px hover:shadow-[2px_2px_0_var(--color-cream)] disabled:bg-panel-2 disabled:text-muted disabled:border-line disabled:shadow-none disabled:cursor-not-allowed disabled:hover:translate-x-0 disabled:hover:translate-y-0 transition-[transform,box-shadow]"
           >
             Send
           </button>
         </div>
-        <p className="text-sky-400/40 text-xs text-center">
+        <p className="text-muted text-[11px] text-center">
           Data: Open-Meteo · OpenWeatherMap · NOAA · For informational use only. Always check with local lifeguards.
         </p>
       </div>

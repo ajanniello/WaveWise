@@ -14,23 +14,19 @@ L.Icon.Default.mergeOptions({
 });
 
 const SAFETY_COLORS: Record<string, string> = {
-  Safe: '#10b981',
-  Caution: '#f59e0b',
-  Dangerous: '#ef4444',
+  Safe: '#2bd67b',
+  Caution: '#ffd23f',
+  Dangerous: '#ff3b5c',
 };
 
 function makeBeachIcon(safetyRating: string) {
-  const color = SAFETY_COLORS[safetyRating] ?? '#0ea5e9';
+  const color = SAFETY_COLORS[safetyRating] ?? '#ff6a3d';
   const svg = `
     <svg xmlns="http://www.w3.org/2000/svg" width="36" height="44" viewBox="0 0 36 44">
-      <filter id="shadow" x="-30%" y="-20%" width="160%" height="160%">
-        <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#00000055"/>
-      </filter>
-      <path d="M18 0 C8 0 0 8 0 18 C0 30 18 44 18 44 C18 44 36 30 36 18 C36 8 28 0 18 0Z"
-        fill="${color}" filter="url(#shadow)"/>
-      <circle cx="18" cy="18" r="9" fill="white" fill-opacity="0.9"/>
-      <path d="M8 18 C10 15,13 21,15 18 C17 15,19 21,21 18 C23 15,26 21,28 18"
-        stroke="${color}" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+      <path d="M18 2 C9 2 2 9 2 18 C2 29 18 42 18 42 C18 42 34 29 34 18 C34 9 27 2 18 2Z"
+        fill="${color}" stroke="#121311" stroke-width="3"/>
+      <path d="M8 18 C10 14,13 22,15 18 C17 14,19 22,21 18 C23 14,26 22,28 18"
+        stroke="#121311" stroke-width="2.6" stroke-linecap="round" fill="none"/>
     </svg>`;
   return L.divIcon({
     html: svg,
@@ -94,19 +90,19 @@ export default function MapView({ activeConditions, pinnedLocations }: Props) {
       const msToMph = (ms: number) => `${(ms * 2.237).toFixed(0)}mph`;
 
       const popupHtml = `
-        <div style="font-family:system-ui,sans-serif;min-width:180px">
-          <div style="font-weight:700;font-size:14px;margin-bottom:6px">${bundle.beach}</div>
+        <div style="font-family:var(--font-dm-sans),system-ui,sans-serif;min-width:180px">
+          <div style="font-family:var(--font-anton),sans-serif;font-size:18px;line-height:1.1;text-transform:uppercase;letter-spacing:0.03em;margin-bottom:6px">${bundle.beach}</div>
           <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px">
-            <span style="background:${SAFETY_COLORS[bundle.safetyRating]};color:white;font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px">${bundle.safetyRating}</span>
-            <span style="color:#6b7280;font-size:11px">Rip: ${bundle.ripCurrentRisk}</span>
+            <span style="background:${SAFETY_COLORS[bundle.safetyRating]};color:#121311;border:2px solid #f5f2ea;font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;padding:2px 8px;border-radius:99px">${bundle.safetyRating}</span>
+            <span style="color:#b0aca1;font-size:11px;font-weight:700">Rip: ${bundle.ripCurrentRisk}</span>
           </div>
-          <div style="font-size:12px;color:#374151;display:grid;grid-template-columns:1fr 1fr;gap:3px">
-            <span>🌊 ${mToFt(bundle.marine.waveHeight)} @ ${bundle.marine.wavePeriod.toFixed(0)}s</span>
-            <span>💨 ${msToMph(bundle.marine.windSpeed)}</span>
-            <span>🌡 ${bundle.weather.airTemp.toFixed(0)}°C</span>
-            <span>☀️ UV ${bundle.weather.uvIndex}</span>
+          <div style="font-size:12px;font-weight:700;display:grid;grid-template-columns:1fr 1fr;gap:4px 10px">
+            <span><span style="color:#b0aca1">Waves</span> ${mToFt(bundle.marine.waveHeight)} @ ${bundle.marine.wavePeriod.toFixed(0)}s</span>
+            <span><span style="color:#b0aca1">Wind</span> ${msToMph(bundle.marine.windSpeed)}</span>
+            <span><span style="color:#b0aca1">Air</span> ${bundle.weather.airTemp.toFixed(0)}°C</span>
+            <span><span style="color:#b0aca1">UV</span> ${bundle.weather.uvIndex}</span>
           </div>
-          <div style="margin-top:8px;font-size:11px;color:#6b7280;border-top:1px solid #e5e7eb;padding-top:6px">
+          <div style="margin-top:8px;font-size:11px;color:#b0aca1;border-top:2px dashed #45463f;padding-top:6px">
             Beg: ${bundle.surfQuality.beginner} · Int: ${bundle.surfQuality.intermediate} · Adv: ${bundle.surfQuality.advanced}
           </div>
         </div>`;
@@ -129,12 +125,12 @@ export default function MapView({ activeConditions, pinnedLocations }: Props) {
 
   return (
     <div className="relative w-full h-full">
-      <div ref={containerRef} className="w-full h-full rounded-none" />
+      <div ref={containerRef} className="ww-map w-full h-full rounded-none bg-ink" />
       {/* Legend */}
-      <div className="absolute bottom-8 left-3 z-[1000] bg-slate-900/80 backdrop-blur rounded-lg px-3 py-2 text-xs text-white space-y-1 pointer-events-none">
+      <div className="absolute bottom-8 left-4 z-[1000] bg-panel border-2 border-cream rounded-[10px] shadow-[4px_4px_0_var(--color-coral)] px-3.5 py-3 text-xs font-bold text-cream space-y-1.5 pointer-events-none">
         {Object.entries(SAFETY_COLORS).map(([label, color]) => (
-          <div key={label} className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full" style={{ background: color }} />
+          <div key={label} className="flex items-center gap-2">
+            <span className="w-3 h-3 rounded-full border-2 border-cream" style={{ background: color }} />
             {label}
           </div>
         ))}

@@ -22,18 +22,23 @@ export default function AppShell() {
   }
 
   return (
-    <div className="flex flex-col h-screen bg-gradient-to-b from-slate-900 via-sky-950 to-slate-900">
+    <div className="flex flex-col h-screen bg-ink text-cream">
       {/* Header */}
-      <header className="flex-shrink-0 px-5 py-3 border-b border-white/10">
-        <div className="flex items-center gap-3">
-          <WaveIcon className="w-9 h-9 flex-shrink-0" />
-          <div>
-            <h1 className="text-white font-bold text-lg leading-none">WaveWise</h1>
-            <p className="text-sky-400/70 text-xs">AI Beach &amp; Surf Safety Assistant</p>
-          </div>
-          <div className="ml-auto flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="text-emerald-400 text-xs">Live data</span>
+      <header className="flex-shrink-0 px-6 py-3 border-b-2 border-cream">
+        <div className="flex items-center gap-4">
+          <h1 className="m-0 leading-none flex-shrink-0">
+            {/* eslint-disable-next-line @next/next/no-img-element -- small static logo */}
+            <img src="/wavewise-logo.png" alt="WaveWise" width={900} height={372} className="h-[70px] w-auto block" />
+          </h1>
+          <span aria-hidden="true" className="hidden sm:block w-0.5 h-9 bg-line" />
+          <p className="hidden sm:block text-[11px] font-bold leading-normal tracking-[0.14em] uppercase text-muted">
+            AI Beach &amp; Surf
+            <br />
+            Safety Assistant
+          </p>
+          <div className="ml-auto flex items-center gap-2 px-3 py-1.5 border-2 border-cream rounded-full text-xs font-bold tracking-[0.08em] uppercase">
+            <span className="w-2 h-2 rounded-full bg-safe animate-pulse motion-reduce:animate-none" />
+            Live data
           </div>
         </div>
       </header>
@@ -41,16 +46,17 @@ export default function AppShell() {
       {/* Body — chat + map side by side */}
       <div className="flex-1 overflow-hidden flex">
         {/* Chat panel */}
-        <div className="w-full md:flex-[3] border-r border-white/10 overflow-hidden">
+        <div className="w-full md:flex-[3] md:border-r-2 border-cream overflow-hidden">
           <ChatInterface onConditions={handleConditions} />
         </div>
 
         {/* Map panel */}
         <div className="hidden md:flex md:flex-[2] relative overflow-hidden">
           {activeConditions === null && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center z-10 pointer-events-none">
-              <WaveIcon className="w-14 h-14 opacity-20 mb-3" />
-              <p className="text-white/30 text-sm">Ask about a beach to see it on the map</p>
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 z-[1001] pointer-events-none bg-ink/70">
+              <WaveIcon className="w-14 h-14" />
+              <p className="font-display text-xl uppercase tracking-wide text-cream">Ask about a beach</p>
+              <p className="text-muted text-sm -mt-2">It&apos;ll show up here on the map</p>
             </div>
           )}
           <MapView

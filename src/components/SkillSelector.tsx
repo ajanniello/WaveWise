@@ -15,16 +15,19 @@ const levels: { value: SkillLevel; label: string; desc: string }[] = [
 
 export default function SkillSelector({ value, onChange }: Props) {
   return (
-    <div className="flex gap-2">
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="mr-1 text-[11px] font-bold tracking-[0.1em] uppercase text-muted">Your level</span>
       {levels.map((lvl) => (
         <button
           key={lvl.value}
+          type="button"
           title={lvl.desc}
+          aria-pressed={value === lvl.value}
           onClick={() => onChange(lvl.value)}
-          className={`px-3 py-1.5 rounded-full text-sm font-medium transition-all ${
+          className={`min-h-9 px-3.5 py-1.5 rounded-full border-2 border-cream text-[13px] font-bold transition-colors ${
             value === lvl.value
-              ? 'bg-sky-500 text-white shadow-sm'
-              : 'bg-white/10 text-sky-100 hover:bg-white/20'
+              ? 'bg-cream text-ink'
+              : 'bg-transparent text-cream hover:bg-panel-2'
           }`}
         >
           {lvl.label}
