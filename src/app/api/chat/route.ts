@@ -110,7 +110,7 @@ export async function POST(req: NextRequest) {
   const stream = new ReadableStream({
     async start(controller) {
       const conditionsCache = new Map<string, ConditionsBundle>();
-      let currentMessages = [...messages];
+      const currentMessages = [...messages];
       let lastConditions: ConditionsBundle | null = null;
       let toolsWereUsed = false;
 
@@ -147,6 +147,7 @@ export async function POST(req: NextRequest) {
               const input = block.input as { beach_name: string; skill_level?: SkillLevel };
               const cacheKey = `${input.beach_name}-${input.skill_level ?? skillLevel}`;
 
+              console.log(`[chat] fetching conditions for "${input.beach_name}"`);
               controller.enqueue(sse({ type: 'status', text: `Fetching live conditions for ${input.beach_name}…` }));
 
               if (conditionsCache.has(cacheKey)) {
@@ -156,6 +157,7 @@ export async function POST(req: NextRequest) {
                   lastConditions = await fetchConditionsBundle(input.beach_name, input.skill_level ?? skillLevel);
                   conditionsCache.set(cacheKey, lastConditions);
                 } catch (err) {
+                  console.error('[chat] conditions fetch failed:', err);
                   toolResults.push({
                     type: 'tool_result',
                     tool_use_id: block.id,
@@ -199,6 +201,7 @@ export async function POST(req: NextRequest) {
 
         controller.enqueue(sse({ type: 'done', conditions: lastConditions }));
       } catch (err) {
+        console.error('[chat] request failed:', err);
         controller.enqueue(sse({ type: 'error', text: (err as Error).message }));
       } finally {
         controller.close();
