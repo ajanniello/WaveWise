@@ -3,6 +3,8 @@
 import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import type { ConditionsBundle } from '@/types';
+import { useAuth } from '@/lib/useAuth';
+import AuthForm from './AuthForm';
 import ChatInterface from './ChatInterface';
 import WaveIcon from './WaveIcon';
 
@@ -12,6 +14,8 @@ const MapView = dynamic(() => import('./MapView'), { ssr: false });
 export default function AppShell() {
   const [activeConditions, setActiveConditions] = useState<ConditionsBundle | null>(null);
   const [pinnedLocations, setPinnedLocations] = useState<ConditionsBundle[]>([]);
+  // Sign-in state lives here (once) so the header and, later, favorites share it.
+  const auth = useAuth();
 
   function handleConditions(bundle: ConditionsBundle) {
     setActiveConditions(bundle);
@@ -36,9 +40,12 @@ export default function AppShell() {
             <br />
             Safety Assistant
           </p>
-          <div className="ml-auto flex items-center gap-2 px-3 py-1.5 border-2 border-cream rounded-full text-xs font-bold tracking-[0.08em] uppercase">
-            <span className="w-2 h-2 rounded-full bg-safe animate-pulse motion-reduce:animate-none" />
-            Live data
+          <div className="ml-auto flex items-center gap-3">
+            <AuthForm {...auth} />
+            <div className="flex items-center gap-2 px-3 py-1.5 border-2 border-cream rounded-full text-xs font-bold tracking-[0.08em] uppercase">
+              <span className="w-2 h-2 rounded-full bg-safe animate-pulse motion-reduce:animate-none" />
+              Live data
+            </div>
           </div>
         </div>
       </header>
