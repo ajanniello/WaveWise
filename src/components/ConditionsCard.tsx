@@ -36,13 +36,24 @@ function msToMph(ms: number) {
   return `${(ms * 2.237).toFixed(0)}mph`;
 }
 
+function cToF(c: number) {
+  return `${(c * 9 / 5 + 32).toFixed(0)}°F`;
+}
+
 function degToCompass(deg: number) {
   const dirs = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
   return dirs[Math.round(deg / 22.5) % 16];
 }
 
 export default function ConditionsCard({ conditions }: Props) {
-  const { beach, marine, weather, tide, ripCurrentRisk, safetyRating, surfQuality } = conditions;
+  const { beach, marine, weather, tide, ripCurrentRisk, safetyRating, surfQuality, timezone } = conditions;
+  // Show tide times in the beach's local time, not the viewer's
+  const tideTime = (iso: string) =>
+    new Date(iso).toLocaleTimeString([], {
+      timeZone: timezone ?? undefined,
+      hour: 'numeric',
+      minute: '2-digit',
+    });
 
   return (
     <article className="rounded-xl border-2 border-cream bg-panel shadow-[5px_5px_0_var(--color-coral)] p-4 sm:px-5 space-y-3.5 text-sm text-cream">
@@ -80,16 +91,18 @@ export default function ConditionsCard({ conditions }: Props) {
           </p>
         </div>
         <div>
-          <span className={label}>Air Temp</span>
-          <p className={value}>{weather.airTemp.toFixed(0)}°C / {(weather.airTemp * 9/5 + 32).toFixed(0)}°F</p>
+          <span className={label}>Air / Water</span>
+          <p className={value}>
+            {cToF(weather.airTemp)} / {weather.waterTemp != null ? cToF(weather.waterTemp) : '—'}
+          </p>
         </div>
       </div>
 
       {tide && (
         <div className="text-muted text-[13px] border-t-2 border-dashed border-line pt-2.5">
           Tide: <span className="capitalize">{tide.currentTrend}</span>
-          {' · '}Next High {new Date(tide.nextHigh.time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-          {' · '}Next Low {new Date(tide.nextLow.time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+          {' · '}Next High {tideTime(tide.nextHigh.time)} ({tide.nextHigh.height.toFixed(1)}ft)
+          {' · '}Next Low {tideTime(tide.nextLow.time)} ({tide.nextLow.height.toFixed(1)}ft)
         </div>
       )}
 

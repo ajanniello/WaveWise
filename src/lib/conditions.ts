@@ -12,12 +12,14 @@ export async function fetchConditionsBundle(
   const geo = await geocodeBeach(beachName);
   if (!geo) throw new Error(`Could not find location for "${beachName}"`);
 
-  const [marine, weatherFull, tide, forecast] = await Promise.all([
+  const [{ marine, waterTemp, timezone }, weatherFull, tide, forecast] = await Promise.all([
     getMarineConditions(geo.lat, geo.lon),
     getWeatherConditions(geo.lat, geo.lon),
     getTideInfo(geo.lat, geo.lon),
     getMarineForecast(geo.lat, geo.lon),
   ]);
+
+  weatherFull.waterTemp = waterTemp;
 
   // Merge wind data from weather into marine
   marine.windSpeed = weatherFull.windSpeed;
@@ -36,6 +38,7 @@ export async function fetchConditionsBundle(
   return {
     beach: beachName,
     location: { lat: geo.lat, lon: geo.lon },
+    timezone,
     timestamp: new Date().toISOString(),
     marine,
     weather: weatherFull,

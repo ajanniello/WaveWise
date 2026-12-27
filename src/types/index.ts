@@ -19,21 +19,30 @@ export interface MarineConditions {
 export interface WeatherConditions {
   uvIndex: number;
   airTemp: number;           // celsius
-  waterTemp: number | null;  // celsius
+  waterTemp: number | null;  // celsius, sea surface (Open-Meteo model)
   precipitation: number;     // mm
   visibility: number;        // km
   description: string;
 }
 
+export interface TideEvent {
+  type: 'high' | 'low';
+  time: string;              // ISO 8601, UTC
+  height: number;            // feet above MLLW
+}
+
 export interface TideInfo {
-  nextHigh: { time: string; height: number };
-  nextLow: { time: string; height: number };
+  stationName: string;
+  nextHigh: TideEvent;
+  nextLow: TideEvent;
+  upcoming: TideEvent[];     // next ~48h of highs and lows, in order
   currentTrend: 'rising' | 'falling' | 'high' | 'low';
 }
 
 export interface ConditionsBundle {
   beach: string;
   location: { lat: number; lon: number };
+  timezone: string | null;   // IANA zone of the beach, e.g. America/Los_Angeles
   timestamp: string;
   marine: MarineConditions;
   weather: WeatherConditions;

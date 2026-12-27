@@ -12,6 +12,7 @@ const SUGGESTED_PROMPTS = [
   'When is the best time to surf in Santa Cruz this week?',
   'What skill level do I need for Ocean Beach San Francisco today?',
   'Are there rip currents at Miami Beach?',
+  'When is the next high tide at Huntington Beach?',
 ];
 
 function MessageBubble({ message, isStreaming }: { message: ChatMessage; isStreaming?: boolean }) {
@@ -64,7 +65,7 @@ export default function ChatInterface({ onConditions }: Props) {
       id: 'welcome',
       role: 'assistant',
       content:
-        "Hi! I'm WaveWise, your AI beach and surf safety assistant. Ask me about conditions at any beach — I'll pull real-time data on waves, wind, tides, and rip currents to give you a personalized report.\n\nSet your skill level below, then ask away!",
+        "Hi! I'm WaveWise, your AI beach and surf safety assistant. Ask me about conditions at any beach — I'll pull real-time data on waves, wind, water temperature, tide times, and rip currents to give you a personalized report.\n\nSet your skill level below, then ask away!",
       timestamp: new Date(),
     },
   ]);

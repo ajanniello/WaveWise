@@ -27,26 +27,37 @@ function toMessage(err: unknown, fallback: string): string {
  * - signIn / signUp: return null on success, or an error message string to display
  * - signOut: signs out and clears user
  */
+// Looks up the current session; returns the signed-in user or null.
+async function loadSessionUser(): Promise<AuthUser | null> {
+  try {
+    const { data } = await getBackend().auth.getSession();
+    return (data as { user?: AuthUser } | null)?.user ?? null;
+  } catch (err) {
+    console.error('[auth] could not load session:', err);
+    return null;
+  }
+}
+
 export function useAuth() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
-    try {
-      const { data } = await getBackend().auth.getSession();
-      const sessionUser = (data as { user?: AuthUser } | null)?.user ?? null;
-      setUser(sessionUser);
-    } catch (err) {
-      console.error('[auth] could not load session:', err);
-      setUser(null);
-    } finally {
-      setLoading(false);
-    }
+    setUser(await loadSessionUser());
   }, []);
 
+  // Check for an existing session on page load.
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    let cancelled = false;
+    loadSessionUser().then((sessionUser) => {
+      if (cancelled) return;
+      setUser(sessionUser);
+      setLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const signIn = useCallback(
     async (email: string, password: string): Promise<string | null> => {

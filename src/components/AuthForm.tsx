@@ -38,16 +38,6 @@ export default function AuthForm({ user, loading, signIn, signUp, signOut }: Aut
   const triggerRef = useRef<HTMLButtonElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
 
-  // Close the panel once someone is signed in.
-  useEffect(() => {
-    if (user) {
-      setOpen(false);
-      setPassword('');
-      setError(null);
-      setNotice(null);
-    }
-  }, [user]);
-
   // When the panel opens, move focus to the email field.
   useEffect(() => {
     if (open) emailRef.current?.focus();
@@ -94,7 +84,14 @@ export default function AuthForm({ user, loading, signIn, signUp, signOut }: Aut
     setSubmitting(false);
     if (message) {
       setError(message);
-    } else if (mode === 'signup') {
+      return;
+    }
+
+    // Success: don't keep the password around in state.
+    setPassword('');
+    if (mode === 'signin') {
+      setOpen(false);
+    } else {
       // If the backend requires email verification, the user won't be signed in yet.
       setNotice("Account created! If you aren't signed in automatically, check your email for a verification link.");
     }
@@ -105,13 +102,21 @@ export default function AuthForm({ user, loading, signIn, signUp, signOut }: Aut
     return <span className="w-20 h-8" aria-hidden="true" />;
   }
 
+  // Reset the panel so it starts closed and clean after signing out.
+  function handleSignOut() {
+    setOpen(false);
+    setError(null);
+    setNotice(null);
+    signOut();
+  }
+
   if (user) {
     return (
       <div className="flex items-center gap-3">
         <span className="hidden sm:block text-xs text-muted max-w-[180px] truncate" title={user.email}>
           {user.email}
         </span>
-        <button type="button" onClick={signOut} className={pill}>
+        <button type="button" onClick={handleSignOut} className={pill}>
           Sign out
         </button>
       </div>

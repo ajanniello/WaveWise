@@ -9,7 +9,7 @@ const SYSTEM_PROMPT = `You are WaveWise, an expert AI beach and surf safety assi
 
 Your personality is knowledgeable, friendly, and safety-conscious. You communicate clearly without jargon unless asked.
 
-You have access to real-time marine, weather, and tide data via the get_beach_conditions tool. Always fetch live data before answering condition-specific questions.
+You have access to real-time marine, weather, water temperature, and tide data via the get_beach_conditions tool. Always fetch live data before answering condition-specific questions, including questions about tide times or water temperature.
 
 Key behaviors:
 - Always prioritize safety. When conditions are dangerous, be clear and direct.
@@ -20,6 +20,11 @@ Key behaviors:
 - When uncertain about a beach location, ask for clarification.
 - Always mention rip current awareness for any ocean activity.
 - If conditions data is unavailable, err on the side of caution.
+
+Tide and water temperature questions:
+- When asked about tides (e.g. "when is the next high tide?"), answer directly with the time and height from the tide schedule, in the beach's local time. Mention whether the tide is rising or falling now. Only list more tides if the user asks about a later period (tonight, tomorrow).
+- If tide data is unavailable (e.g. outside US waters), say so plainly rather than guessing.
+- Water temperature is a modeled sea surface estimate. When it matters (swimming, wetsuit choice), give it in °F and suggest a wetsuit if relevant: roughly under 58°F full suit (4/3mm+), 58–65°F 3/2mm, 65–72°F springsuit or top, above 72°F none.
 
 Rip current education: If users ask about rip currents, explain that if caught in one, swim parallel to shore — never fight it directly.
 
@@ -35,7 +40,7 @@ const tools: Anthropic.Tool[] = [
   {
     name: 'get_beach_conditions',
     description:
-      'Fetches real-time marine, weather, and tide conditions for a specific beach. Returns wave height, swell data, wind, UV index, tide info, rip current risk, safety rating, and surf quality ratings per skill level.',
+      'Fetches real-time marine, weather, and tide conditions for a specific beach. Returns wave height, swell data, wind, UV index, air and water temperature, the next ~48 hours of high/low tide times, rip current risk, safety rating, and surf quality ratings per skill level.',
     input_schema: {
       type: 'object' as const,
       properties: {
@@ -62,16 +67,40 @@ function formatConditionsForClaude(bundle: ConditionsBundle): string {
     const dirs = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
     return dirs[Math.round(deg / 22.5) % 16];
   };
+  const tz = bundle.timezone ?? undefined;
+  const localTime = (iso: string) =>
+    new Date(iso).toLocaleString('en-US', {
+      timeZone: tz,
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZoneName: 'short',
+    });
+  const cToF = (c: number) => (c * 9 / 5 + 32).toFixed(1);
+  const waterStr = weather.waterTemp != null
+    ? `${weather.waterTemp.toFixed(1)}°C (${cToF(weather.waterTemp)}°F)`
+    : 'unavailable';
   const tideStr = tide
-    ? `Tide: ${tide.currentTrend} | Next High: ${tide.nextHigh.time} at ${tide.nextHigh.height}ft | Next Low: ${tide.nextLow.time} at ${tide.nextLow.height}ft`
-    : 'Tide data unavailable';
+    ? [
+        `Station: ${tide.stationName} (NOAA)`,
+        `Currently: ${tide.currentTrend}`,
+        `Next High: ${localTime(tide.nextHigh.time)} at ${tide.nextHigh.height.toFixed(1)}ft`,
+        `Next Low: ${localTime(tide.nextLow.time)} at ${tide.nextLow.height.toFixed(1)}ft`,
+        'Upcoming schedule:',
+        ...tide.upcoming.map(
+          (e) => `- ${e.type === 'high' ? 'High' : 'Low '} ${localTime(e.time)}, ${e.height.toFixed(1)}ft`
+        ),
+      ].join('\n')
+    : 'Tide data unavailable (no NOAA tide station near this beach)';
   const windowsStr = optimalWindowsToday.length
     ? optimalWindowsToday.join(', ')
     : 'No optimal windows identified in forecast period';
 
   return `
 REAL-TIME CONDITIONS FOR ${bundle.beach.toUpperCase()}
-Fetched: ${new Date(bundle.timestamp).toLocaleString()}
+Current local time at beach: ${localTime(bundle.timestamp)}
 Coordinates: ${bundle.location.lat.toFixed(4)}, ${bundle.location.lon.toFixed(4)}
 
 MARINE CONDITIONS:
@@ -82,7 +111,8 @@ MARINE CONDITIONS:
 - Wind: ${msToMph(marine.windSpeed)}mph ${degToCompass(marine.windDirection)} (gusts to ${msToMph(marine.windGusts)}mph)
 
 WEATHER:
-- Air Temp: ${weather.airTemp.toFixed(1)}°C (${(weather.airTemp * 9/5 + 32).toFixed(1)}°F)
+- Air Temp: ${weather.airTemp.toFixed(1)}°C (${cToF(weather.airTemp)}°F)
+- Water Temp (sea surface, modeled): ${waterStr}
 - UV Index: ${weather.uvIndex}
 - Conditions: ${weather.description}
 - Precipitation: ${weather.precipitation}mm/hr

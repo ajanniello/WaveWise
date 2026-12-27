@@ -1,29 +1,29 @@
 import type { MarineConditions } from '@/types';
 
-export async function getMarineConditions(lat: number, lon: number): Promise<MarineConditions> {
+const MARINE_VARS = [
+  'wave_height',
+  'wave_period',
+  'wave_direction',
+  'wind_wave_height',
+  'swell_wave_height',
+  'swell_wave_period',
+  'swell_wave_direction',
+  'sea_surface_temperature',
+].join(',');
+
+export async function getMarineConditions(lat: number, lon: number): Promise<{
+  marine: MarineConditions;
+  waterTemp: number | null;   // celsius
+  timezone: string | null;    // IANA zone for the location
+}> {
   const params = new URLSearchParams({
     latitude: lat.toString(),
     longitude: lon.toString(),
-    hourly: [
-      'wave_height',
-      'wave_period',
-      'wave_direction',
-      'wind_wave_height',
-      'swell_wave_height',
-      'swell_wave_period',
-      'swell_wave_direction',
-    ].join(','),
-    current: [
-      'wave_height',
-      'wave_period',
-      'wave_direction',
-      'wind_wave_height',
-      'swell_wave_height',
-      'swell_wave_period',
-      'swell_wave_direction',
-    ].join(','),
+    hourly: MARINE_VARS,
+    current: MARINE_VARS,
     wind_speed_unit: 'ms',
     forecast_days: '2',
+    timezone: 'auto',
   });
 
   const res = await fetch(`https://marine-api.open-meteo.com/v1/marine?${params}`, {
@@ -44,16 +44,23 @@ export async function getMarineConditions(lat: number, lon: number): Promise<Mar
   const swellPeriod = current.swell_wave_period ?? hourly.swell_wave_period?.[0] ?? 0;
   const swellDirection = current.swell_wave_direction ?? hourly.swell_wave_direction?.[0] ?? 0;
 
+  const waterTemp: number | null =
+    current.sea_surface_temperature ?? hourly.sea_surface_temperature?.[0] ?? null;
+
   return {
-    waveHeight,
-    wavePeriod,
-    waveDirection,
-    windSpeed: 0,       // filled by weather service
-    windDirection: 0,   // filled by weather service
-    windGusts: 0,       // filled by weather service
-    swellHeight,
-    swellPeriod,
-    swellDirection,
+    marine: {
+      waveHeight,
+      wavePeriod,
+      waveDirection,
+      windSpeed: 0,       // filled by weather service
+      windDirection: 0,   // filled by weather service
+      windGusts: 0,       // filled by weather service
+      swellHeight,
+      swellPeriod,
+      swellDirection,
+    },
+    waterTemp,
+    timezone: typeof data.timezone === 'string' ? data.timezone : null,
   };
 }
 
