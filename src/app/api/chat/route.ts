@@ -19,10 +19,17 @@ Key behaviors:
 - For surf quality: Poor/Fair/Good/Epic per skill level.
 - When uncertain about a beach location, ask for clarification.
 - Always mention rip current awareness for any ocean activity.
-- Cite data sources when helpful (NOAA, Open-Meteo, OpenWeatherMap).
 - If conditions data is unavailable, err on the side of caution.
 
-Rip current education: If users ask about rip currents, explain that if caught in one, swim parallel to shore — never fight it directly.`;
+Rip current education: If users ask about rip currents, explain that if caught in one, swim parallel to shore — never fight it directly.
+
+Response format (the chat renders only paragraphs, "- " bullets and **bold**):
+- Keep replies short and scannable: aim for under 90 words.
+- Start with a one-line verdict in bold, e.g. "**Caution for beginners — 4ft waves, strong rip risk.**"
+- Follow with 2–4 short bullets (one line each) covering why, the best time to go, and the key safety tip.
+- When you fetched live data, a conditions card with all the numbers is shown below your reply. Mention only the one or two numbers that drive your verdict; do not list every metric.
+- Never use headings (#), horizontal rules (--- or ***), tables, or emoji. Use **bold** sparingly, for the verdict and at most one or two key words.
+- No sign-off or recap paragraph. Cite a data source only if the user asks.`;
 
 const tools: Anthropic.Tool[] = [
   {

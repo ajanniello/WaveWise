@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChatMessage, ConditionsBundle, SkillLevel } from '@/types';
 import ConditionsCard from './ConditionsCard';
+import MessageContent from './MessageContent';
 import SkillSelector from './SkillSelector';
 import WaveIcon from './WaveIcon';
 
@@ -32,12 +33,18 @@ function MessageBubble({ message, isStreaming }: { message: ChatMessage; isStrea
               : 'bg-panel text-cream rounded-[4px_16px_16px_16px]'
           }`}
         >
-          <p className="whitespace-pre-wrap">
-            {message.content}
-            {isStreaming && (
-              <span className="inline-block w-0.5 h-3.5 bg-coral ml-0.5 align-middle animate-pulse motion-reduce:animate-none" />
-            )}
-          </p>
+          {isUser ? (
+            <p className="whitespace-pre-wrap">{message.content}</p>
+          ) : (
+            <MessageContent
+              text={message.content}
+              cursor={
+                isStreaming && (
+                  <span className="inline-block w-0.5 h-3.5 bg-coral ml-0.5 align-middle animate-pulse motion-reduce:animate-none" />
+                )
+              }
+            />
+          )}
         </div>
         {message.conditions && (
           <ConditionsCard conditions={message.conditions as ConditionsBundle} />
